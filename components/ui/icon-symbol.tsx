@@ -20,6 +20,7 @@ const MAPPING = {
   'person': 'person',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+  'plus': 'add'
 } as IconMapping;
 
 /**

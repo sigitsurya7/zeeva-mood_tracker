@@ -9,13 +9,13 @@ const getGreeting = (): string => {
   const hour = new Date().getHours();
   
   if (hour >= 5 && hour < 12) {
-    return 'Selamat Pagi!';
+    return 'Selamat Pagi';
   } else if (hour >= 12 && hour < 15) {
-    return 'Selamat Siang!';
+    return 'Selamat Siang';
   } else if (hour >= 15 && hour < 19) {
-    return 'Selamat Sore!';
+    return 'Selamat Sore';
   } else {
-    return 'Selamat Malam!';
+    return 'Selamat Malam';
   }
 };
 
@@ -27,7 +27,7 @@ export default function HomeScreen() {
       <ScrollView>
         <ThemedView>
           <View className='gap-3 flex-1'>
-            <ThemedText type='title'>{greeting}</ThemedText>
+            <ThemedText type='title'>{greeting} Alisha</ThemedText>
             <ThemedText type='subtitle'>Jangan sampai hari buruk mu membuat mu merasa memiliki hidup yang buruk</ThemedText>
           </View>
         </ThemedView>

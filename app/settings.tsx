@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -15,46 +15,80 @@ import Modal from "react-native-modal";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { CustomAlert } from "@/components/ui/CustomAlert";
-
 import PinInput from "@/components/ui/PinInput";
-import { cancelDailyNotifications, registerForPushNotificationsAsync, scheduleDailyNotification } from "@/utils/notification";
+import { clearAllTables } from "@/utils/db";
+import {
+  cancelDailyNotifications,
+  registerForPushNotificationsAsync,
+  scheduleDailyNotification,
+} from "@/utils/notification";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 
+import { useAppStore } from "@/store/useAppStore";
+
 export default function SettingsScreen() {
+  const colorScheme = useColorScheme();
+
+  // store
+  const { profile, setProfile, setPin, loadProfile } = useAppStore();
+
   const [notifications, setNotifications] = useState(true);
 
-  const colorScheme = useColorScheme()
-
-  // state modal
+  // modal states
   const [showProfile, setShowProfile] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showData, setShowData] = useState(false);
 
-  // form profile
+  // profile form
   const [name, setName] = useState("");
   const [gender, setGender] = useState("");
   const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   // PIN
-  const [pin, setPin] = useState("");
+  const [pin, setPinState] = useState("");
 
   // Alert
   const [showResetAlert, setShowResetAlert] = useState(false);
 
-  const dataSize = "1.2 MB";
+  // Data size
+  const [dataSize, setDataSize] = useState("0 MB");
+
+  // Load data profile dan db size
+  // Load profile once
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
+
+  // When profile changes or modal opened, hydrate form
+  useEffect(() => {
+    if (profile) {
+      setName(profile.name ?? "");
+      setGender(profile.gender ?? "");
+      setBirthDate(profile.birthDate ? new Date(profile.birthDate) : null);
+    }
+  }, [profile, showProfile]);
+
+  const isProfileValid = useMemo(() => !!name && !!gender && !!birthDate, [name, gender, birthDate]);
 
   return (
     <ThemedView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
+        <Text className="text-center text-black dark:text-white text-4xl my-4">
+          Pengaturan
+        </Text>
 
         {/* Profile */}
         <TouchableOpacity
           style={styles.itemRow}
           onPress={() => setShowProfile(true)}
         >
-          <Ionicons name="person-circle-outline" size={22} color={ colorScheme === 'light' ? 'black' : 'white' } />
+          <Ionicons
+            name="person-circle-outline"
+            size={22}
+            color={colorScheme === "light" ? "black" : "white"}
+          />
           <ThemedText style={styles.itemText}>Profil</ThemedText>
         </TouchableOpacity>
 
@@ -63,53 +97,52 @@ export default function SettingsScreen() {
           style={styles.itemRow}
           onPress={() => setShowPrivacy(true)}
         >
-          <Ionicons name="lock-closed-outline" size={22} color={ colorScheme === 'light' ? 'black' : 'white' } />
+          <Ionicons
+            name="lock-closed-outline"
+            size={22}
+            color={colorScheme === "light" ? "black" : "white"}
+          />
           <ThemedText style={styles.itemText}>Privasi & Keamanan</ThemedText>
         </TouchableOpacity>
 
-        {/* Data & Penyimpanan */}
-        <TouchableOpacity
-          style={styles.itemRow}
-          onPress={() => setShowData(true)}
-        >
-          <Ionicons name="folder-outline" size={22} color={ colorScheme === 'light' ? 'black' : 'white' } />
-          <ThemedText style={styles.itemText}>Data & Penyimpanan</ThemedText>
-        </TouchableOpacity>
-
-        {/* Pengalaman Pengguna */}
+        {/* Notifikasi */}
         <View style={styles.itemRow}>
-          <Ionicons name="notifications-outline" size={22} color={ colorScheme === 'light' ? 'black' : 'white' } />
+          <Ionicons
+            name="notifications-outline"
+            size={22}
+            color={colorScheme === "light" ? "black" : "white"}
+          />
           <ThemedText style={styles.itemText}>Notifikasi Harian</ThemedText>
+          <View style={{ flex: 1 }} />
           <Switch
             value={notifications}
             onValueChange={async (val) => {
               setNotifications(val);
               if (val) {
                 const granted = await registerForPushNotificationsAsync();
-                if (granted) {
-                  await scheduleDailyNotification(20, 0); // contoh jam 20:00
-                }
+                if (granted) await scheduleDailyNotification(20, 0);
               } else {
                 await cancelDailyNotifications();
               }
             }}
-            style={{ marginLeft: "auto" }}
           />
         </View>
 
         {/* Tentang */}
         <View style={styles.itemRow}>
-          <Ionicons name="information-circle-outline" size={22} color={ colorScheme === 'light' ? 'black' : 'white' } />
+          <Ionicons
+            name="information-circle-outline"
+            size={22}
+            color={colorScheme === "light" ? "black" : "white"}
+          />
           <View>
             <ThemedText style={styles.itemText}>Kwala Space v1.0.0</ThemedText>
-            <Text style={styles.itemSubText}>
-              Dibuat dengan ❤️ oleh Zeeva
-            </Text>
+            <Text style={styles.itemSubText}>Dibuat dengan ❤️ oleh Zeeva</Text>
           </View>
         </View>
       </ScrollView>
 
-      {/* ================== MODALS ================== */}
+      {/* =========== MODALS =========== */}
 
       {/* Profile Modal */}
       <Modal isVisible={showProfile} onBackdropPress={() => setShowProfile(false)}>
@@ -121,24 +154,16 @@ export default function SettingsScreen() {
             placeholder="Nama"
             value={name}
             onChangeText={setName}
-            style={styles.input}
-            placeholderTextColor={colorScheme === 'light' ? 'black' : 'white'}
+            style={[styles.input, { color: colorScheme === "light" ? "black" : "white" }]}
+            placeholderTextColor="#888"
           />
-          
-          <View
-            style={{
-              borderWidth: 1,
-              borderColor: colorScheme === "dark" ? "#555" : "#ccc",
-              borderRadius: 10,
-              marginBottom: 12,
-              position: "relative",
-              overflow: "hidden", // biar radius kepake
-            }}
-          >
+
+          {/* Gender */}
+          <View style={styles.pickerWrapper}>
             <Picker
               selectedValue={gender}
-              onValueChange={(val) => setGender(val)}
-              dropdownIconColor={colorScheme === "dark" ? "#fff" : "#000"} // icon bawaan
+              onValueChange={setGender}
+              dropdownIconColor={colorScheme === "dark" ? "#fff" : "#000"}
               style={{
                 color: colorScheme === "dark" ? "#fff" : "#000",
                 backgroundColor: colorScheme === "dark" ? "#1c1c1c" : "#fff",
@@ -150,15 +175,15 @@ export default function SettingsScreen() {
             </Picker>
           </View>
 
+          {/* Birthdate */}
           <TouchableOpacity
-            style={[
-              styles.input,
-              { borderColor: colorScheme === "dark" ? "#555" : "#ccc" },
-            ]}
+            style={styles.input}
             onPress={() => setShowDatePicker(true)}
           >
-            <Text style={{ color: birthDate ? (colorScheme === "dark" ? "#fff" : "#000") : "#888" }}>
-              {birthDate ? birthDate.toISOString().split("T")[0] : "Pilih Tanggal Lahir"}
+            <Text style={{ color: birthDate ? (colorScheme === "dark" ? "white" : "black") : "#888" }}>
+              {birthDate
+                ? birthDate.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: '2-digit' })
+                : "Pilih Tanggal Lahir"}
             </Text>
           </TouchableOpacity>
           {showDatePicker && (
@@ -172,18 +197,21 @@ export default function SettingsScreen() {
               }}
             />
           )}
+
           <Text className="text-xs text-gray-500 mb-4">
-            Data ini hanya disimpan di perangkatmu. Aplikasi ini berjalan sepenuhnya offline.
+            Data ini hanya disimpan di perangkatmu (offline).
           </Text>
 
           <TouchableOpacity
-            style={styles.primaryBtn}
-            onPress={() => {
-              if (!name || !gender || !birthDate) {
-                alert("Harap lengkapi semua data profil.");
-                return;
-              }
-              console.log("Profil disimpan:", { name, gender, birthDate });
+            disabled={!isProfileValid}
+            style={[styles.primaryBtn, !isProfileValid && styles.btnDisabled]}
+            onPress={async () => {
+              await setProfile({
+                name,
+                gender,
+                isOnboarded: true,
+                birthDate: birthDate?.toISOString() || '',
+              });
               setShowProfile(false);
             }}
           >
@@ -199,69 +227,49 @@ export default function SettingsScreen() {
             Privasi & Keamanan
           </ThemedText>
 
-          {/* Atur PIN */}
+          {/* PIN */}
           <ThemedText style={{ marginBottom: 6 }}>Atur PIN Aplikasi</ThemedText>
           <View className="p-2">
-            <PinInput
-              length={6}
-              onComplete={(pin) => {
-                console.log("PIN lengkap:", pin);
-                setPin(pin);
-              }}
-            />
+            <PinInput length={6} onComplete={(val) => setPinState(val)} />
           </View>
 
           <TouchableOpacity
             style={styles.primaryBtn}
-            onPress={() => {
-              console.log("PIN diset:", pin);
+            onPress={async () => {
+              if (!pin || pin.length !== 6) {
+                alert("Masukkan PIN 6 digit!");
+                return;
+              }
+              await setPin(pin);
               setShowPrivacy(false);
             }}
           >
             <Text style={styles.btnText}>Simpan PIN</Text>
           </TouchableOpacity>
 
-          {/* Reset Data */}
           <TouchableOpacity
             style={[styles.dangerBtn, { marginTop: 20 }]}
             onPress={() => {
               setShowPrivacy(false);
-              setShowResetAlert(true);
+              setShowResetAlert(true); // Tampilkan konfirmasi dulu
             }}
           >
-            <Text style={{ color: "white", fontWeight: "600" }}>Reset Semua Data</Text>
+            <Text style={{ color: "white", fontWeight: "600" }}>
+              Reset Semua Data
+            </Text>
           </TouchableOpacity>
         </ThemedView>
       </Modal>
 
-      {/* Data & Penyimpanan Modal */}
-      <Modal isVisible={showData} onBackdropPress={() => setShowData(false)}>
-        <ThemedView style={styles.modalBox}>
-          <ThemedText type="heading" style={{ marginBottom: 20 }}>
-            Data & Penyimpanan
-          </ThemedText>
-          <ThemedText>Ukuran data tersimpan: {dataSize}</ThemedText>
-
-          <TouchableOpacity
-            style={[styles.primaryBtn, { marginTop: 20 }]}
-            onPress={() => {
-              console.log("Cache dibersihkan");
-              setShowData(false);
-            }}
-          >
-            <Text style={styles.btnText}>Bersihkan Cache</Text>
-          </TouchableOpacity>
-        </ThemedView>
-      </Modal>
-
-      {/* Reset Confirm Alert */}
+      {/* Reset Alert */}
       <CustomAlert
         visible={showResetAlert}
         title="Apakah kamu yakin ingin mereset semua data?"
         onClose={() => setShowResetAlert(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
+          await clearAllTables();
           setShowResetAlert(false);
-          console.log("Data direset");
+          await loadProfile();
         }}
       />
     </ThemedView>
@@ -269,14 +277,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-  },
-  header: {
-    marginBottom: 20,
-    textAlign: "center",
-  },
+  container: { flex: 1, padding: 20, paddingTop: 80 },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -284,19 +285,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: "#ddd",
   },
-  itemText: {
-    marginLeft: 12,
-    fontSize: 16,
-  },
-  itemSubText: {
-    marginLeft: 12,
-    fontSize: 12,
-    color: "#666",
-  },
-  modalBox: {
-    borderRadius: 16,
-    padding: 20,
-  },
+  itemText: { marginLeft: 12, fontSize: 16 },
+  itemSubText: { marginLeft: 12, fontSize: 12, color: "#666" },
+  modalBox: { borderRadius: 16, padding: 20 },
   input: {
     borderWidth: 1,
     borderColor: "#ccc",
@@ -310,14 +301,21 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
   },
-  btnText: {
-    color: "white",
-    fontWeight: "600",
+  btnDisabled: {
+    opacity: 0.6,
   },
+  btnText: { color: "white", fontWeight: "600" },
   dangerBtn: {
     backgroundColor: "#ef4444",
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: "center",
+  },
+  pickerWrapper: {
+    borderWidth: 1,
+    borderRadius: 10,
+    marginBottom: 12,
+    borderColor: "#ccc",
+    overflow: "hidden",
   },
 });

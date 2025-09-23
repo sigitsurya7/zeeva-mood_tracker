@@ -1,11 +1,13 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { CustomAlert } from '@/components/ui/CustomAlert';
+import { useAppStore } from '@/store/useAppStore';
 import { useRouter } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -34,6 +36,12 @@ export default function ModalScreen() {
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [detail, setDetail] = useState('');
+  const [plain, setPlain] = useState('');
+  const countsLabel = useMemo(() => {
+    const words = plain ? plain.trim().split(/\s+/).filter(Boolean).length : 0;
+    const chars = plain.length;
+    return `${words} kata • ${chars} karakter`;
+  }, [plain]);
 
   const today = new Date();
   const day = today.getDate();
@@ -47,6 +55,7 @@ export default function ModalScreen() {
 
   const colorScheme = useColorScheme();
   const router = useRouter();
+  const { setJournal } = useAppStore(); // 👉 ambil dari store
 
   // komponen item mood dengan animasi
   const MoodItem = ({ mood }: { mood: typeof moods[0] }) => {
@@ -115,13 +124,13 @@ export default function ModalScreen() {
                 `}
               >
                 <Text
-                  className={`${
-                    colorScheme === 'light'
+                  className={`
+                    ${colorScheme === 'light'
                       ? 'text-black'
                       : selectedTopic === topic
-                      ? 'text-black'
-                      : 'text-white'
-                  }`}
+                        ? 'text-black'
+                        : 'text-white'}
+                  `}
                 >
                   {topic}
                 </Text>
@@ -144,8 +153,16 @@ export default function ModalScreen() {
 
       {/* STEP 2: Detail */}
       {step === 2 && (
-        <View className="flex-1 w-full">
-          <View className={`py-4 px-4 mb-10 ${moods.find((m) => m.title === selectedMood)?.color} rounded-xl flex-row justify-between items-center`}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 120 }} // kasih ruang buat tombol bawah
+          showsVerticalScrollIndicator={false}
+        >
+          <View
+            className={`py-4 px-4 mb-10 ${
+              moods.find((m) => m.title === selectedMood)?.color
+            } rounded-xl flex-row justify-between items-center`}
+          >
             {/* Kiri: Tanggal */}
             <View>
               <Text className="text-3xl font-bold">{day}</Text>
@@ -164,69 +181,119 @@ export default function ModalScreen() {
             Mau ceritakan detailnya kepadaku?
           </ThemedText>
 
-          {/* Rich Editor */}
           <RichEditor
             ref={editorRef}
             initialContentHTML={detail}
-            onChange={setDetail}
+            onChange={(html) => {
+              setDetail(html);
+              const textOnly = html.replace(/<[^>]+>/g, '').replace(/&nbsp;?/g, ' ').trim();
+              setPlain(textOnly);
+            }}
             placeholder="Tulis ceritamu di sini..."
+            useContainer={true}
             editorStyle={{
-              backgroundColor: colorScheme === "dark" ? "#1c1c1c" : "#ffffff",
-              color: colorScheme === "dark" ? "#f5f5f5" : "#000000",
-              placeholderColor: colorScheme === "dark" ? "#888" : "#999",
+              backgroundColor: colorScheme === "dark" ? "#111827" : "#ffffff",
+              color: colorScheme === "dark" ? "#f3f4f6" : "#111827",
+              placeholderColor: colorScheme === "dark" ? "#6b7280" : "#9ca3af",
+              cssText: undefined,
               contentCSSText: `
-                font-size: 16px; 
-                min-height: 150px; 
-                line-height: 1.6; 
+                padding: 12px 14px;
+                font-size: 17px;
+                line-height: 26px;
                 ${colorScheme === "dark" ? "caret-color: #5da37c;" : ""}
+                p { margin: 0 0 10px; }
+                h1 { font-size: 22px; margin: 12px 0; }
+                h2 { font-size: 19px; margin: 10px 0; }
+                ul, ol { padding-left: 20px; }
               `,
             }}
             style={{
-              minHeight: 320,
+              minHeight: 300,
               borderWidth: 1,
-              borderColor: colorScheme === "dark" ? "#333" : "#d1d5db",
+              borderColor: colorScheme === "dark" ? (plain ? "#374151" : "#374151") : "#e5e7eb",
               borderRadius: 16,
               marginBottom: 10,
-              padding: 10,
+              backgroundColor: colorScheme === "dark" ? "#111827" : "#ffffff",
             }}
           />
 
-          {/* Toolbar */}
-          <RichToolbar
-            editor={editorRef}
-            actions={[actions.setBold, actions.setItalic, actions.setUnderline, actions.insertBulletsList, actions.insertOrderedList]}
-            iconTint={colorScheme === "dark" ? "#a8d8b9" : "#5da37c"}
-            selectedIconTint={colorScheme === "dark" ? "#fff" : "#000"}
+          <View
             style={{
-              backgroundColor: colorScheme === "dark" ? "#2a2a2a" : "#f9fafb",
-              borderRadius: 12,
-              marginBottom: 10,
+              backgroundColor: colorScheme === "dark" ? "#1f2937" : "#f3f4f6",
+              borderRadius: 14,
+              paddingVertical: 4,
+              paddingHorizontal: 6,
+              marginBottom: 8,
             }}
-          />
+          >
+            <RichToolbar
+              editor={editorRef}
+              actions={[
+                actions.setBold,
+                actions.setItalic,
+                actions.setUnderline,
+                actions.setStrikethrough,
+                actions.heading1,
+                actions.heading2,
+                actions.insertBulletsList,
+                actions.insertOrderedList,
+                actions.checkboxList,
+                actions.undo,
+                actions.redo,
+              ]}
+              iconTint={colorScheme === "dark" ? "#a7f3d0" : "#065f46"}
+              selectedIconTint={colorScheme === "dark" ? "#ffffff" : "#000000"}
+              style={{
+                backgroundColor: 'transparent',
+                borderRadius: 12,
+              }}
+            />
 
-          <View className='absolute bottom-28 left-0 right-0 flex-row px-4'>
-            <Text className="px-4 py-2 rounded-full border bg-[#a8d8b9] border-[#5da37c] w-2/5">
+            {/* Small utility row */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, paddingBottom: 4 }}>
+              <Text style={{ color: colorScheme === 'dark' ? '#9ca3af' : '#6b7280', fontSize: 12 }}>
+                {countsLabel}
+              </Text>
+              <TouchableOpacity onPress={() => editorRef.current?.blurContentEditor()}>
+                <Text style={{ color: colorScheme === 'dark' ? '#a7f3d0' : '#065f46', fontWeight: '600' }}>Sembunyikan keyboard</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Topic label */}
+          <View className="mt-4 flex-row px-4">
+            <Text className="px-4 py-2 rounded-full border bg-[#a8d8b9] border-[#5da37c]">
               {selectedTopic}
             </Text>
           </View>
-          {/* Tombol bawah */}
-          <View className="absolute bottom-6 left-0 right-0 flex-row px-4">
-            <TouchableOpacity
-              onPress={handleCancel}
-              className="flex-1 py-5 rounded-xl bg-gray-300 mr-2 items-center"
-            >
-              <Text className="text-gray-800 font-medium">Batal</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => {
-                console.log('Simpan:', { selectedMood, selectedTopic, detail });
-                router.back();
-              }}
-              className="flex-1 py-5 rounded-xl bg-[#5da37c] ml-2 items-center"
-            >
-              <Text className="text-white font-semibold">Simpan</Text>
-            </TouchableOpacity>
-          </View>
+        </ScrollView>
+      )}
+
+      {step === 2 && (
+        <View className="absolute bottom-6 left-0 right-0 flex-row px-4">
+          <TouchableOpacity
+            onPress={handleCancel}
+            className="flex-1 py-5 rounded-xl bg-gray-300 mr-2 items-center"
+          >
+            <Text className="text-gray-800 font-medium">Batal</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={async () => {
+              if (selectedMood && selectedTopic) {
+                await setJournal({
+                  title: `${selectedTopic} - ${selectedMood}`,
+                  date: today.toISOString(),
+                  mood: selectedMood,
+                  topic: selectedTopic,
+                  content: detail,
+                });
+              }
+              router.back();
+            }}
+            className="flex-1 py-5 rounded-xl bg-[#5da37c] ml-2 items-center"
+          >
+            <Text className="text-white font-semibold">Simpan</Text>
+          </TouchableOpacity>
         </View>
       )}
 
@@ -249,7 +316,6 @@ export default function ModalScreen() {
           router.back(); // tutup modal screen
         }}
       />
-
     </ThemedView>
   );
 }
@@ -258,5 +324,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: 30,
+    paddingTop: 80,
   },
 });

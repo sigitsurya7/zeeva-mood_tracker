@@ -1,10 +1,24 @@
-export default function tanggal() {
-    const date = new Date();
+// hooks/tanggal.ts
+const bulan = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
+];
 
-    const bulan = [
-        'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
+export default function tanggal(input?: string | Date): string {
+  let date: Date;
 
-    return bulan[date.getMonth()] + ' ' + date.getFullYear();
+  if (!input) {
+    date = new Date();
+  } else if (typeof input === "string") {
+    // Format: YYYY-MM-DD
+    date = new Date(input);
+  } else {
+    date = input;
+  }
+
+  const d = date.getDate();
+  const m = bulan[date.getMonth()];
+  const y = date.getFullYear();
+
+  return `${d} ${m} ${y}`;
 }

@@ -146,7 +146,7 @@ export default function PinLockScreen() {
               ]}
             >
               <Text style={[styles.text, { color: colorScheme === 'light' ? 'black' : 'white' }]}>
-                {pin[i] || ''}
+                {pin[i] ? '*' : ''}
               </Text>
             </View>
           ))}

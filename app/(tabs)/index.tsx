@@ -8,7 +8,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { useJournalStore } from "@/store/useJournalStore";
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, Modal, Text, TouchableOpacity, View } from 'react-native';
 
 const getGreeting = (): string => {
   const hour = new Date().getHours();
@@ -75,26 +75,45 @@ export default function HomeScreen() {
   }, [grouped, todayKey]);
 
   // urutkan tanggal terbaru dulu
-  const dateKeys = Object.keys(grouped).sort((a, b) => (a < b ? 1 : -1));
+  const allDateKeys = Object.keys(grouped);
+
+  // Batasi 5 hari ke belakang, hari ini, 5 hari ke depan (total 11 hari)
+  const windowKeys = useMemo(() => {
+    const base = new Date();
+    const keys: string[] = [];
+    for (let i = -5; i <= 5; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      keys.push(getDateKey(d));
+    }
+    // Tampilkan hanya hari yang ada jurnalnya (mengikuti perilaku sekarang)
+    const inWindow = allDateKeys.filter((k) => keys.includes(k));
+    // urutkan terbaru dulu
+    return inWindow.sort((a, b) => (a < b ? 1 : -1));
+  }, [allDateKeys]);
 
   return (
     <ParallaxScrollView title="Home">
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header Greeting */}
-        <View className="gap-3 flex-1">
-          <ThemedText type="title">
-            {greeting} {profile?.name || ""}
-          </ThemedText>
-          <ThemedText type="subtitle">
-            {subtitleText}
-          </ThemedText>
-        </View>
+      {/* Header Greeting */}
+      <View className="gap-3 flex-1">
+        <ThemedText type="title">
+          {greeting} {profile?.name || ""}
+        </ThemedText>
+        <ThemedText type="subtitle">
+          {subtitleText}
+        </ThemedText>
+      </View>
 
-        {/* Loop tanggal */}
-        {dateKeys.map((dateKey) => {
-          const items = grouped[dateKey];
+      {/* List tanggal (FlatList) */}
+      <FlatList
+        data={windowKeys}
+        keyExtractor={(k) => k}
+        scrollEnabled={false}
+        contentContainerStyle={{ paddingTop: 8 }}
+        renderItem={({ item: dateKey }) => {
+          const items = grouped[dateKey] || [];
           return (
-            <View key={dateKey} className="mt-6">
+            <View className="mt-6">
               {/* Header per tanggal */}
               <View className="flex-row justify-between items-center mb-3">
                 <ThemedText>{tanggal(dateKey)}</ThemedText>
@@ -134,8 +153,8 @@ export default function HomeScreen() {
               ))}
             </View>
           );
-        })}
-      </ScrollView>
+        }}
+      />
 
       {/* Modal: Daftar Kenangan per Tanggal */}
       <Modal
@@ -155,10 +174,11 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
-            {(selectedDate ? grouped[selectedDate] || [] : []).map((j: any) => (
+          <FlatList
+            data={selectedDate ? grouped[selectedDate] || [] : []}
+            keyExtractor={(j: any) => String(j.id)}
+            renderItem={({ item: j }: { item: any }) => (
               <TouchableOpacity
-                key={j.id}
                 activeOpacity={0.8}
                 onPress={() => {
                   setSelectedDate(null);
@@ -180,8 +200,14 @@ export default function HomeScreen() {
                   </View>
                 </View>
               </TouchableOpacity>
-            ))}
-          </ScrollView>
+            )}
+            ListEmptyComponent={selectedDate ? (
+              <View className="items-center mt-10">
+                <Text className="text-gray-500 dark:text-gray-300">Belum ada kenangan pada tanggal ini.</Text>
+              </View>
+            ) : null}
+            showsVerticalScrollIndicator={false}
+          />
         </ThemedView>
       </Modal>
     </ParallaxScrollView>

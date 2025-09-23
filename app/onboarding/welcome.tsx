@@ -1,7 +1,7 @@
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, TouchableOpacity, View, useColorScheme } from "react-native";
-import { ThemedView } from "@/components/themed-view";
-import { ThemedText } from "@/components/themed-text";
 
 export default function WelcomeOnboarding() {
   const router = useRouter();
@@ -20,7 +20,7 @@ export default function WelcomeOnboarding() {
             marginBottom: 4,
           }}
         >
-          KWALA 🐨 <Text style={{ color: '#54B3A0' }}>SPACE</Text>
+          KWALA<Text style={{ color: '#54B3A0' }}>SPACE</Text>
         </Text>
         <Text
           style={{

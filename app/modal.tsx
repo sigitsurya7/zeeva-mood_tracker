@@ -1,39 +1,33 @@
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { CustomAlert } from '@/components/ui/CustomAlert';
 import { useRouter } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import {
-  Alert,
   Animated,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   useColorScheme,
-  View,
+  View
 } from 'react-native';
+import { actions, RichEditor, RichToolbar } from 'react-native-pell-rich-editor';
 
 const moods = [
-  { title: 'happy', icon: '😊' },
-  { title: 'sad', icon: '😢' },
-  { title: 'angry', icon: '😠' },
-  { title: 'anxious', icon: '😰' },
-  { title: 'neutral', icon: '😐' },
-  { title: 'calm', icon: '😌' },
+  { title: 'bahagia', icon: '😊', color: 'bg-[#FFE15D]' },
+  { title: 'sedih', icon: '😢', color: 'bg-[#4A90E2]' },
+  { title: 'marah', icon: '😠', color: 'bg-[#FF5D5D]' },
+  { title: 'cemas', icon: '😰', color: 'bg-[#8B5ABC]' },
+  { title: 'netral', icon: '😐', color: 'bg-[#A0AEC0]' },
+  { title: 'tenang', icon: '😌', color: 'bg-[#6BCB77]' },
 ];
 
-const topics = ['Keluarga', 'Kerja', 'Cinta', 'Sekolah', 'Lainnya'];
-
-// mapping warna background sesuai mood
-const bgColors: Record<string, string> = {
-  happy: 'bg-yellow-100',
-  sad: 'bg-blue-100',
-  angry: 'bg-red-100',
-  anxious: 'bg-purple-100',
-  neutral: 'bg-gray-100',
-  calm: 'bg-green-100',
-};
+const topics = ['Keluarga', 'Kerja', 'Cinta', 'Sekolah', 'Diri Sendiri', 'Teman', 'Lainnya'];
+const months = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
 
 export default function ModalScreen() {
   const [step, setStep] = useState(1);
@@ -41,26 +35,18 @@ export default function ModalScreen() {
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [detail, setDetail] = useState('');
 
+  const today = new Date();
+  const day = today.getDate();
+  const month = months[today.getMonth()];
+
+  const editorRef = useRef<RichEditor>(null);
+  const [showCancelAlert, setShowCancelAlert] = useState(false);
+  const [showInfoAlert, setShowInfoAlert] = useState(false);
+
+  const handleCancel = () => setShowCancelAlert(true);
+
   const colorScheme = useColorScheme();
   const router = useRouter();
-
-  const handleCancel = () => {
-    Alert.alert(
-      'Konfirmasi',
-      'Apa kau benar ingin membatalkan ini?',
-      [
-        { text: 'Tidak', style: 'cancel' },
-        {
-          text: 'Iya',
-          onPress: () => {
-            Alert.alert('Berceritalah nanti jika kau siap');
-            router.back();
-          },
-        },
-      ],
-      { cancelable: true }
-    );
-  };
 
   // komponen item mood dengan animasi
   const MoodItem = ({ mood }: { mood: typeof moods[0] }) => {
@@ -86,15 +72,14 @@ export default function ModalScreen() {
         <Animated.View
           style={{ transform: [{ scale: scaleAnim }] }}
           className={`
-            rounded-2xl border-2 p-6 items-center justify-center 
-            ${bgColors[mood.title]} 
-            ${isActive ? 'border-blue-500 shadow-lg' : 'border-gray-300'}
+            rounded-2xl border-2 p-6 items-center justify-center
+            ${isActive ? 'border-[#5da37c] bg-white dark:bg-slate-900 shadow-lg' : `${mood.color} border-gray-300`}
           `}
         >
           <Text className="text-5xl mb-2">{mood.icon}</Text>
           <ThemedText
             type="defaultSemiBold"
-            className={isActive ? 'text-blue-700' : 'text-gray-700'}
+            className={isActive ? 'text-black' : 'text-gray-700'}
           >
             {mood.title.charAt(0).toUpperCase() + mood.title.slice(1)}
           </ThemedText>
@@ -118,7 +103,7 @@ export default function ModalScreen() {
             ))}
           </ThemedView>
 
-          <ThemedText className="mt-4 text-gray-600">Tentang apa itu?</ThemedText>
+          <ThemedText className="text-gray-600">Tentang apa itu?</ThemedText>
           <View className="flex-row flex-wrap gap-2 mt-2 justify-center">
             {topics.map((topic) => (
               <TouchableOpacity
@@ -126,7 +111,7 @@ export default function ModalScreen() {
                 onPress={() => setSelectedTopic(topic)}
                 className={`
                   px-4 py-2 rounded-full border 
-                  ${selectedTopic === topic ? 'bg-[#8bc9a8] border-[#5da37c]' : 'border-gray-300'}
+                  ${selectedTopic === topic ? 'bg-[#a8d8b9] border-[#5da37c]' : 'border-gray-300'}
                 `}
               >
                 <Text
@@ -144,10 +129,11 @@ export default function ModalScreen() {
             ))}
           </View>
 
+          {/* Tombol Next di tengah */}
           <TouchableOpacity
             disabled={!selectedMood || !selectedTopic}
             onPress={() => setStep(2)}
-            className={`mt-6 w-full py-3 rounded-xl ${
+            className={`mt-6 self-center w-1/2 py-5 rounded-xl ${
               !selectedMood || !selectedTopic ? 'bg-gray-300' : 'bg-[#5da37c]'
             }`}
           >
@@ -159,29 +145,75 @@ export default function ModalScreen() {
       {/* STEP 2: Detail */}
       {step === 2 && (
         <View className="flex-1 w-full">
-          <ThemedText type="heading" className="font-bold">
-            Kau sedang {selectedMood}
-          </ThemedText>
-          <ThemedText className="text-gray-600 mb-4">
-            Tentang {selectedTopic}
-          </ThemedText>
+          <View className={`py-4 px-4 mb-10 ${moods.find((m) => m.title === selectedMood)?.color} rounded-xl flex-row justify-between items-center`}>
+            {/* Kiri: Tanggal */}
+            <View>
+              <Text className="text-3xl font-bold">{day}</Text>
+              <Text className="text-xl">{month}</Text>
+            </View>
+
+            {/* Kanan: Mood */}
+            {selectedMood && (
+              <Text className="font-semibold text-4xl capitalize">
+                {moods.find((m) => m.title === selectedMood)?.icon}
+              </Text>
+            )}
+          </View>
 
           <ThemedText className="mb-2 font-medium">
-            Mau ceritakan detailnya ke aku?
+            Mau ceritakan detailnya kepadaku?
           </ThemedText>
-          <TextInput
-            multiline
-            value={detail}
-            onChangeText={setDetail}
-            className="h-40 border border-gray-300 rounded-xl p-3 text-base"
+
+          {/* Rich Editor */}
+          <RichEditor
+            ref={editorRef}
+            initialContentHTML={detail}
+            onChange={setDetail}
             placeholder="Tulis ceritamu di sini..."
+            editorStyle={{
+              backgroundColor: colorScheme === "dark" ? "#1c1c1c" : "#ffffff",
+              color: colorScheme === "dark" ? "#f5f5f5" : "#000000",
+              placeholderColor: colorScheme === "dark" ? "#888" : "#999",
+              contentCSSText: `
+                font-size: 16px; 
+                min-height: 150px; 
+                line-height: 1.6; 
+                ${colorScheme === "dark" ? "caret-color: #5da37c;" : ""}
+              `,
+            }}
+            style={{
+              minHeight: 320,
+              borderWidth: 1,
+              borderColor: colorScheme === "dark" ? "#333" : "#d1d5db",
+              borderRadius: 16,
+              marginBottom: 10,
+              padding: 10,
+            }}
           />
 
+          {/* Toolbar */}
+          <RichToolbar
+            editor={editorRef}
+            actions={[actions.setBold, actions.setItalic, actions.setUnderline, actions.insertBulletsList, actions.insertOrderedList]}
+            iconTint={colorScheme === "dark" ? "#a8d8b9" : "#5da37c"}
+            selectedIconTint={colorScheme === "dark" ? "#fff" : "#000"}
+            style={{
+              backgroundColor: colorScheme === "dark" ? "#2a2a2a" : "#f9fafb",
+              borderRadius: 12,
+              marginBottom: 10,
+            }}
+          />
+
+          <View className='absolute bottom-28 left-0 right-0 flex-row px-4'>
+            <Text className="px-4 py-2 rounded-full border bg-[#a8d8b9] border-[#5da37c] w-2/5">
+              {selectedTopic}
+            </Text>
+          </View>
           {/* Tombol bawah */}
           <View className="absolute bottom-6 left-0 right-0 flex-row px-4">
             <TouchableOpacity
               onPress={handleCancel}
-              className="flex-1 py-3 rounded-xl bg-gray-300 mr-2 items-center"
+              className="flex-1 py-5 rounded-xl bg-gray-300 mr-2 items-center"
             >
               <Text className="text-gray-800 font-medium">Batal</Text>
             </TouchableOpacity>
@@ -190,13 +222,34 @@ export default function ModalScreen() {
                 console.log('Simpan:', { selectedMood, selectedTopic, detail });
                 router.back();
               }}
-              className="flex-1 py-3 rounded-xl bg-blue-500 ml-2 items-center"
+              className="flex-1 py-5 rounded-xl bg-[#5da37c] ml-2 items-center"
             >
               <Text className="text-white font-semibold">Simpan</Text>
             </TouchableOpacity>
           </View>
         </View>
       )}
+
+      <CustomAlert
+        visible={showCancelAlert}
+        title="Apa kau benar ingin membatalkan ini?"
+        onClose={() => setShowCancelAlert(false)}
+        onConfirm={() => {
+          setShowCancelAlert(false);
+          setShowInfoAlert(true); // munculin alert info
+        }}
+      />
+
+      {/* Info setelah confirm */}
+      <CustomAlert
+        visible={showInfoAlert}
+        title="Berceritalah nanti jika kau siap"
+        onClose={() => {
+          setShowInfoAlert(false);
+          router.back(); // tutup modal screen
+        }}
+      />
+
     </ThemedView>
   );
 }
@@ -204,6 +257,6 @@ export default function ModalScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
+    padding: 30,
   },
 });
